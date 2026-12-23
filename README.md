@@ -4,7 +4,7 @@ Aplikasi web berbasis **Progressive Web App (PWA)** untuk memantau arus kas prib
 
 Versi repository ini berjalan langsung dalam **Mode Lokal (Demo)** menggunakan data contoh dinamis di `localStorage` browser sehingga dapat langsung dicoba tanpa login. Dukungan sinkronisasi cloud melalui **Firebase Authentication (Google)** dan **Cloud Firestore** tetap tersedia sebagai konfigurasi opsional.
 
-> **Demo Langsung:** `https://pittrack-personal-finance.vercel.app/` *(ganti setelah deploy ke Vercel)*
+> **Demo Langsung:** `https://pittrack-personal-finance.vercel.app/`
 
 ---
 
