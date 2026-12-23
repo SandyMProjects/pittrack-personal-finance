@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>PitTrack — Your Personal Finance &amp; Goal Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0f17'/%3E%3Crect x='4' y='4' width='56' height='56' rx='12' fill='%23131b29' stroke='%2322c55e' stroke-width='3'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial,sans-serif' font-size='26' font-weight='bold' fill='%2322c55e'%3EPT%3C/text%3E%3C/svg%3E" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <!-- Layar Autentikasi Google (tampil hanya bila Firebase sudah dikonfigurasi) -->
+  <section class="auth-screen hidden" id="auth-screen">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-mark">PT</div>
+        <div>
+          <h1>PitTrack</h1>
+          <span>Personal Finance Dashboard</span>
+        </div>
+      </div>
+
+      <div id="auth-loading" class="auth-loading">
+        <p class="muted small">Memeriksa sesi login...</p>
+      </div>
+
+      <div id="auth-content" class="hidden">
+        <p class="muted small">
+          Masuk dengan akun Google yang diizinkan untuk membaca dan menyinkronkan data keuangan Anda di Firestore.
+        </p>
+
+        <div id="auth-error" class="alert danger hidden"></div>
+
+        <button type="button" class="btn btn-google btn-block" id="btn-google-login">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.5h6.5c-.3 1.5-1.1 2.8-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/>
+            <path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.3 7.3 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.2 14.3c-.2-.7-.4-1.5-.4-2.3s.1-1.6.4-2.3V6.6H1.2C.4 8.2 0 10.1 0 12s.4 3.8 1.2 5.4l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.8c1.8 0 3.4.6 4.6 1.8l3.5-3.5C18 1.2 15.2 0 12 0 7.3 0 3.2 2.7 1.2 6.6l4 3.1c1-2.9 3.6-4.9 6.8-4.9z"/>
+          </svg>
+          <span>Masuk dengan Google</span>
+        </button>
+
+        <button type="button" class="btn btn-outline btn-block" id="btn-continue-local">
+          Lanjut dalam Mode Lokal
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Aplikasi Utama -->
+  <div class="app-shell hidden" id="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">PT</div>
+        <div>
+          <h1>PitTrack</h1>
+          <span>Personal Finance Dashboard</span>
+        </div>
+      </div>
+
+      <nav class="side-nav" aria-label="Navigasi utama">
+        <button class="nav-btn active" data-view="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="nav-btn" data-view="transactions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="19" cy="17" r="2"/></svg>
+          <span>Transaksi</span>
+        </button>
+        <button class="nav-btn" data-view="budget">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Anggaran</span>
+        </button>
+        <button class="nav-btn" data-view="goals">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span>Target Tabungan</span>
+        </button>
+        <button class="nav-btn" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Pengaturan</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-card hidden" id="sidebar-user">
+          <div id="sidebar-user-avatar" class="user-avatar-fallback">U</div>
+          <div class="user-info">
+            <strong id="sidebar-user-name">-</strong>
+            <span id="sidebar-user-email">-</span>
+          </div>
+        </div>
+        <div class="status-pill" id="storage-status-pill">Mode Lokal (Demo)</div>
+        <button type="button" class="btn btn-outline btn-sm btn-block hidden" id="btn-logout">Keluar</button>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand">PT</div>
+          <div>
+            <h2 id="page-title">Dashboard Keuangan</h2>
+            <div class="cycle-controls">
+              <button class="icon-btn" id="btn-prev-cycle" title="Siklus sebelumnya" aria-label="Siklus sebelumnya">&lsaquo;</button>
+              <button class="cycle-badge" id="btn-current-cycle" title="Kembali ke siklus aktif">
+                <span id="cycle-badge">-</span>
+              </button>
+              <button class="icon-btn" id="btn-next-cycle" title="Siklus berikutnya" aria-label="Siklus berikutnya">&rsaquo;</button>
+            </div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-quick-add">+ Catat Cepat</button>
+      </header>
+
+      <!-- VIEW 1: DASHBOARD -->
+      <section class="view active" id="view-dashboard">
+        <div id="alert-container"></div>
+
+        <article class="card total-balance-card">
+          <div class="total-balance-top">
+            <div>
+              <span class="eyebrow">TOTAL UANG SEKARANG</span>
+              <strong class="total-balance-value mono text-cyan" id="total-balance-value">Rp0</strong>
+            </div>
+            <button type="button" class="btn-link" data-jump="settings">Atur saldo awal</button>
+          </div>
+          <div class="total-balance-breakdown mono">
+            <span>Siap pakai: <strong id="total-balance-free">Rp0</strong></span>
+            <span>Pos Target: <strong id="total-balance-goal">Rp0</strong></span>
+            <span>Saldo awal: <strong id="total-balance-opening">Rp0</strong></span>
+          </div>
+        </article>
+
+        <div class="metric-grid">
+          <article class="card metric-card">
+            <span class="metric-label">Pemasukan Siklus</span>
+            <strong class="metric-value mono text-green" id="metric-income">Rp0</strong>
+          </article>
+          <article class="card metric-card">
+            <span class="metric-label">Pengeluaran</span>
+            <strong class="metric-value mono text-red" id="metric-expense">Rp0</strong>
+          </article>
+          <article class="card metric-card">
+            <span class="metric-label">Setor Target</span>
+            <strong class="metric-value mono text-cyan" id="metric-goal-cycle">Rp0</strong>
+          </article>
+          <article class="card metric-card">
+            <span class="metric-label">Sisa Saldo Bebas</span>
+            <strong class="metric-value mono" id="metric-balance">Rp0</strong>
+          </article>
+        </div>
+
+        <article class="card goal-banner">
+          <div class="goal-banner-head">
+            <div>
+              <span class="eyebrow">TARGET AKTIF</span>
+              <h3 id="dash-goal-target-name">Paket Setup Meja Kerja</h3>
+            </div>
+            <div class="goal-eta-box">
+              <span class="metric-label">Estimasi Tercapai</span>
+              <strong class="mono text-green" id="dash-goal-eta">-</strong>
+            </div>
+          </div>
+          <div class="progress-track lg">
+            <div class="progress-fill green" id="dash-goal-bar" style="width: 0%"></div>
+          </div>
+          <div class="goal-banner-foot">
+            <span class="mono"><strong id="dash-goal-saved">Rp0</strong> / <span id="dash-goal-total">Rp0</span> (<span id="dash-goal-percent">0%</span>)</span>
+            <span class="muted" id="dash-goal-rate-note">Rata-rata tabungan: Rp0/bln</span>
+          </div>
+        </article>
+
+        <div class="chart-grid">
+          <article class="card">
+            <div class="card-head">
+              <h3>Komposisi Pengeluaran</h3>
+              <span class="muted">Siklus aktif</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-category"></canvas>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h3>Anggaran vs Realisasi</h3>
+              <span class="muted">Per kategori</span>
+            </div>
+            <div class="chart-wrap">
+              <canvas id="chart-budget-vs-actual"></canvas>
+            </div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Transaksi Terbaru</h3>
+            <button class="btn-link" data-jump="transactions">Lihat semua</button>
+          </div>
+          <div id="dash-recent-list" class="recent-list"></div>
+        </article>
+      </section>
+
+      <!-- VIEW 2: TRANSAKSI -->
+      <section class="view" id="view-transactions">
+        <article class="card">
+          <div class="card-head">
+            <h3 id="tx-form-title">Catat Transaksi Cepat</h3>
+            <button type="button" class="btn-link hidden" id="tx-cancel-edit">Batal edit</button>
+          </div>
+          <form id="tx-form" class="tx-form">
+            <input type="hidden" id="tx-id" />
+            <input type="hidden" id="tx-type" value="expense" />
+
+            <div class="segmented" id="tx-type-group">
+              <button type="button" class="seg-btn active" data-type="expense">Pengeluaran</button>
+              <button type="button" class="seg-btn" data-type="income">Pemasukan</button>
+              <button type="button" class="seg-btn" data-type="goal">Setor Target</button>
+            </div>
+
+            <div class="form-grid">
+              <label class="field">
+                <span>Nominal (Rp)</span>
+                <input type="text" id="tx-amount" inputmode="numeric" data-rupiah placeholder="25.000" autocomplete="off" required />
+              </label>
+
+              <label class="field" id="tx-category-wrap">
+                <span>Kategori</span>
+                <select id="tx-category"></select>
+              </label>
+
+              <label class="field">
+                <span>Tanggal</span>
+                <input type="date" id="tx-date" required />
+              </label>
+
+              <label class="field">
+                <span>Sumber Dana</span>
+                <select id="tx-source">
+                  <option value="Bank Utama">Bank Utama</option>
+                  <option value="Rekening Tabungan">Rekening Tabungan</option>
+                  <option value="E-Wallet">E-Wallet</option>
+                  <option value="Tunai">Tunai</option>
+                  <option value="Lainnya">Lainnya</option>
+                </select>
+              </label>
+
+              <label class="field field-wide">
+                <span>Catatan</span>
+                <input type="text" id="tx-note" maxlength="100" placeholder="Contoh: Belanja kebutuhan harian" />
+              </label>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-primary" id="tx-submit-btn">Simpan Transaksi</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-head wrap">
+            <div>
+              <h3>Riwayat Transaksi</h3>
+              <span class="muted" id="tx-summary-count">0 transaksi</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-export-csv">Export CSV</button>
+          </div>
+
+          <div class="filter-bar">
+            <input type="search" id="filter-search" placeholder="Cari catatan atau sumber dana..." />
+            <select id="filter-type">
+              <option value="all">Semua Tipe</option>
+              <option value="expense">Pengeluaran</option>
+              <option value="income">Pemasukan</option>
+              <option value="goal">Setor Target</option>
+            </select>
+            <select id="filter-category">
+              <option value="all">Semua Kategori</option>
+            </select>
+            <select id="filter-scope">
+              <option value="cycle">Siklus Ini</option>
+              <option value="all">Semua Siklus</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="tx-table">
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Catatan</th>
+                  <th>Kategori</th>
+                  <th>Sumber</th>
+                  <th class="align-right">Nominal</th>
+                  <th class="align-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="tx-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- VIEW 3: ANGGARAN -->
+      <section class="view" id="view-budget">
+        <article class="card">
+          <div class="card-head wrap">
+            <div>
+              <h3>Skema Alokasi 50 / 15 / 10 / 25</h3>
+              <span class="muted">Acuan pemasukan: <strong class="mono" id="budget-income-ref">Rp0</strong> &bull; Total batas: <strong class="mono" id="budget-total-limit">Rp0</strong></span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-rebalance-50151025">Reset Proporsi 50/15/10/25</button>
+          </div>
+          <p class="muted small" id="budget-diff-note"></p>
+          <div id="budget-group-summary" class="group-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Batas per Kategori</h3>
+            <span class="muted">Siklus aktif</span>
+          </div>
+          <div id="budget-list" class="budget-list"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Tambah Kategori Baru</h3>
+          </div>
+          <form id="cat-form" class="inline-form">
+            <label class="field">
+              <span>Nama Kategori</span>
+              <input type="text" id="cat-name" maxlength="40" placeholder="Misal: Olahraga & Kesehatan" required />
+            </label>
+            <label class="field">
+              <span>Kelompok</span>
+              <select id="cat-group">
+                <option value="wajib">Wajib</option>
+                <option value="darurat">Darurat</option>
+                <option value="fleksibel" selected>Fleksibel</option>
+                <option value="target">Target</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Batas Bulanan (Rp)</span>
+              <input type="text" id="cat-limit" inputmode="numeric" data-rupiah placeholder="250.000" autocomplete="off" required />
+            </label>
+            <button type="submit" class="btn btn-primary">Tambah</button>
+          </form>
+        </article>
+      </section>
+
+      <!-- VIEW 4: TARGET TABUNGAN -->
+      <section class="view" id="view-goals">
+        <article class="card">
+          <div class="card-head wrap">
+            <div>
+              <h3>Pilih Paket Target</h3>
+              <span class="muted">Klik untuk mengganti daftar wishlist</span>
+            </div>
+            <div class="preset-group">
+              <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="setup">Setup Kerja</button>
+              <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="travel">Liburan</button>
+              <button type="button" class="btn btn-outline btn-sm preset-btn" data-preset="custom">Kustom</button>
+            </div>
+          </div>
+
+          <div class="metric-grid compact">
+            <div class="mini-stat">
+              <span class="metric-label">Total Paket</span>
+              <strong class="mono" id="goal-total-price">Rp0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="metric-label">Total Setoran</span>
+              <strong class="mono text-cyan" id="goal-total-saved">Rp0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="metric-label">Saldo Siap Beli</span>
+              <strong class="mono text-green" id="goal-available">Rp0</strong>
+            </div>
+            <div class="mini-stat">
+              <span class="metric-label">Sisa Belum Terbeli</span>
+              <strong class="mono text-amber" id="goal-remaining">Rp0</strong>
+            </div>
+          </div>
+
+          <div class="progress-track lg mt-sm">
+            <div class="progress-fill green" id="goal-progress-bar" style="width: 0%"></div>
+          </div>
+          <div class="muted small mt-xs" id="goal-progress-text">0% tercapai</div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Simulasi Tabungan Bulanan</h3>
+            <strong class="mono text-green" id="goal-sim-value">Rp0/bln</strong>
+          </div>
+          <input type="range" id="goal-sim-slider" min="250000" max="4000000" step="50000" value="1500000" class="slider" />
+          <div class="sim-result">
+            <span>Estimasi sisa waktu: <strong class="mono" id="goal-sim-eta">-</strong></span>
+            <span>Perkiraan selesai: <strong class="mono" id="goal-sim-date">-</strong></span>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Daftar Item Bertahap</h3>
+            <span class="muted">Centang item yang sudah dibeli</span>
+          </div>
+          <div id="goals-list" class="goals-list"></div>
+
+          <form id="goal-form" class="inline-form mt-md">
+            <label class="field">
+              <span>Nama Item</span>
+              <input type="text" id="goal-name" maxlength="60" placeholder="Misal: Headphone Noise Cancelling" required />
+            </label>
+            <label class="field">
+              <span>Harga (Rp)</span>
+              <input type="text" id="goal-price" inputmode="numeric" data-rupiah placeholder="1.200.000" autocomplete="off" required />
+            </label>
+            <label class="field">
+              <span>Catatan</span>
+              <input type="text" id="goal-note" maxlength="60" placeholder="Opsional" />
+            </label>
+            <button type="submit" class="btn btn-primary">Tambah Item</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Checklist Sebelum Checkout</h3>
+            <span class="muted">Panduan keamanan pembelian &amp; garansi</span>
+          </div>
+          <div id="goal-checklist" class="checklist"></div>
+        </article>
+      </section>
+
+      <!-- VIEW 5: PENGATURAN -->
+      <section class="view" id="view-settings">
+        <article class="card">
+          <div class="card-head">
+            <h3>Pengaturan Siklus &amp; Saldo Awal</h3>
+          </div>
+          <form id="settings-form" class="form-grid">
+            <label class="field">
+              <span>Acuan Pemasukan Bulanan (Rp)</span>
+              <input type="text" id="set-income" inputmode="numeric" data-rupiah placeholder="6.000.000" autocomplete="off" required />
+            </label>
+            <label class="field">
+              <span>Tanggal Mulai Siklus (1–28)</span>
+              <input type="number" id="set-cycle-day" min="1" max="28" required />
+            </label>
+            <label class="field field-wide">
+              <span>Saldo Awal Sebelum Catat di PitTrack (Rp)</span>
+              <input type="text" id="set-opening-balance" inputmode="numeric" data-rupiah placeholder="0" autocomplete="off" />
+              <small class="muted" id="set-total-preview">Total uang tercatat sekarang: Rp0</small>
+            </label>
+            <div class="form-actions field-wide">
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+            </div>
+          </form>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Akun Google &amp; Penyimpanan</h3>
+          </div>
+          <div id="auth-account-box" class="account-box hidden"></div>
+          <p class="muted small" id="storage-mode-detail">Memeriksa koneksi...</p>
+          <div id="sync-error-box" class="alert danger mt-sm hidden"></div>
+          <div class="button-row mt-sm">
+            <button type="button" class="btn btn-google btn-sm hidden" id="btn-settings-login">Masuk dengan Google</button>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="btn-retry-sync">Coba Sinkron Ulang</button>
+            <button type="button" class="btn btn-outline btn-sm hidden" id="btn-settings-logout">Keluar Akun</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-backup-json">Download Backup JSON</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-restore-trigger">Restore Backup JSON</button>
+            <input type="file" id="input-restore-json" accept=".json,application/json" hidden />
+            <button type="button" class="btn btn-outline btn-sm" id="btn-seed-demo">Muat Data Demo</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-clear-data">Hapus Semua Data</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h3>Pasang ke Layar Utama HP (PWA)</h3>
+          </div>
+          <ol class="guide-list">
+            <li>Deploy folder proyek ke Vercel atau buka melalui <code>localhost</code>.</li>
+            <li>Pada Android Chrome, ketuk ikon titik tiga di pojok kanan atas lalu pilih <strong>Install app</strong> atau <strong>Tambahkan ke layar utama</strong>.</li>
+            <li>Pada iPhone Safari, ketuk ikon Bagikan lalu pilih <strong>Add to Home Screen</strong>.</li>
+            <li>Jika mengaktifkan Firebase, pastikan domain Anda sudah terdaftar pada <strong>Authentication &gt; Settings &gt; Authorized domains</strong>.</li>
+          </ol>
+        </article>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Navigasi seluler">
+      <button class="nav-btn active" data-view="dashboard">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button class="nav-btn" data-view="transactions">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><circle cx="19" cy="17" r="2"/></svg>
+        <span>Transaksi</span>
+      </button>
+      <button class="nav-btn" data-view="budget">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>Anggaran</span>
+      </button>
+      <button class="nav-btn" data-view="goals">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+        <span>Target</span>
+      </button>
+      <button class="nav-btn" data-view="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span>Atur</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

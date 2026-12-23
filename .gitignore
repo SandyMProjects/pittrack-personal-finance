@@ -1,0 +1,16 @@
+# Konfigurasi & kredensial lokal
+.env
+.env.*
+js/firebase-config.local.js
+*.local.js
+
+# File sistem & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Log & build sementara
+*.log
+node_modules/
+dist/
