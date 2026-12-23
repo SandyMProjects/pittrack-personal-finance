@@ -1,6 +1,6 @@
 import {
   GROUP_META,
-  MOZA_PRESETS,
+  GOAL_PRESETS,
   CHECKLIST_ITEMS,
   getStorageMode,
   getCurrentUser,
@@ -35,7 +35,7 @@ import {
   formatCycleLabel,
   formatShortDate,
   formatEtaDate,
-  calculateMozaStats,
+  calculateGoalStats,
   calculateTotalBalance,
   exportTransactionsCSV
 } from './utils.js';
@@ -43,10 +43,10 @@ import { renderDashboardCharts } from './charts.js';
 import { isFirebaseConfigured } from './firebase-config.js';
 
 const VIEW_TITLES = {
-  dashboard: 'Dashboard Telemetri',
+  dashboard: 'Dashboard Keuangan',
   transactions: 'Transaksi & Riwayat',
   budget: 'Anggaran 50 / 15 / 10 / 25',
-  moza: 'Target Moza Racing',
+  goals: 'Target Tabungan',
   settings: 'Pengaturan & PWA'
 };
 
@@ -140,8 +140,8 @@ function getCycleTransactions(cycle) {
 function computeSpentByCategory(cycleTxs) {
   const spent = {};
   for (const tx of cycleTxs) {
-    if (tx.type === 'expense' || tx.type === 'moza') {
-      const key = tx.categoryId || (tx.type === 'moza' ? 'moza' : '');
+    if (tx.type === 'expense' || tx.type === 'goal') {
+      const key = tx.categoryId || (tx.type === 'goal' ? 'tabungan' : '');
       if (!key) continue;
       spent[key] = (spent[key] || 0) + Number(tx.amount || 0);
     }
@@ -232,10 +232,10 @@ function updateStorageIndicator() {
     errBox.classList.remove('hidden');
     btnRetrySync.classList.toggle('hidden', !user);
   } else {
-    pill.textContent = 'Mode Lokal';
+    pill.textContent = isFirebaseConfigured() ? 'Mode Lokal' : 'Mode Lokal (Demo)';
     detail.textContent = isFirebaseConfigured()
       ? 'Saat ini data disimpan di browser (localStorage). Masuk dengan Google untuk menyinkronkan ke Firestore.'
-      : 'Konfigurasi Firebase belum diisi. Data disimpan di browser ini (localStorage).';
+      : 'Berjalan dalam mode demo lokal menggunakan localStorage browser. Isi js/firebase-config.js jika ingin menghubungkan Firebase Firestore.';
     errBox.classList.add('hidden');
     btnRetrySync.classList.add('hidden');
   }
@@ -249,7 +249,7 @@ function populateCategorySelects(selectedTxCat = null) {
 
   if (txType === 'income') {
     txCatWrap.classList.add('hidden');
-  } else if (txType === 'moza') {
+  } else if (txType === 'goal') {
     txCatWrap.classList.remove('hidden');
     const targetCats = state.categories.filter((c) => c.group === 'target');
     const list = targetCats.length > 0 ? targetCats : state.categories;
@@ -282,12 +282,12 @@ function populateCategorySelects(selectedTxCat = null) {
 function renderDashboard(cycle, cycleTxs, spentByCategory) {
   const income = cycleTxs.filter((t) => t.type === 'income').reduce((s, t) => s + Number(t.amount), 0);
   const expense = cycleTxs.filter((t) => t.type === 'expense').reduce((s, t) => s + Number(t.amount), 0);
-  const mozaCycle = cycleTxs.filter((t) => t.type === 'moza').reduce((s, t) => s + Number(t.amount), 0);
-  const balance = income - expense - mozaCycle;
+  const goalCycle = cycleTxs.filter((t) => t.type === 'goal').reduce((s, t) => s + Number(t.amount), 0);
+  const balance = income - expense - goalCycle;
 
   document.getElementById('metric-income').textContent = formatRupiah(income);
   document.getElementById('metric-expense').textContent = formatRupiah(expense);
-  document.getElementById('metric-moza-cycle').textContent = formatRupiah(mozaCycle);
+  document.getElementById('metric-goal-cycle').textContent = formatRupiah(goalCycle);
   const balEl = document.getElementById('metric-balance');
   balEl.textContent = formatRupiah(balance);
   balEl.className = `metric-value mono ${balance < 0 ? 'text-red' : 'text-green'}`;
@@ -297,7 +297,7 @@ function renderDashboard(cycle, cycleTxs, spentByCategory) {
   totalValEl.textContent = formatRupiah(totalStats.totalBalance);
   totalValEl.className = `total-balance-value mono ${totalStats.totalBalance < 0 ? 'text-red' : 'text-cyan'}`;
   document.getElementById('total-balance-free').textContent = formatRupiah(totalStats.freeBalance);
-  document.getElementById('total-balance-moza').textContent = formatRupiah(totalStats.mozaPocket);
+  document.getElementById('total-balance-goal').textContent = formatRupiah(totalStats.goalPocket);
   document.getElementById('total-balance-opening').textContent = formatRupiah(totalStats.openingBalance);
 
   const alertBox = document.getElementById('alert-container');
@@ -307,24 +307,24 @@ function renderDashboard(cycle, cycleTxs, spentByCategory) {
   const fleksPct = fleksLimit > 0 ? Math.round((fleksSpent / fleksLimit) * 100) : 0;
 
   if (fleksLimit > 0 && fleksPct > 100) {
-    alertBox.innerHTML = `<div class="alert danger"><strong>Peringatan Pos Fleksibel (${fleksPct}%):</strong> Pengeluaran santai sudah melewati batas ${formatRupiah(fleksLimit)}. Rem dahulu agar jatah Moza tidak terpotong.</div>`;
+    alertBox.innerHTML = `<div class="alert danger"><strong>Peringatan Pos Fleksibel (${fleksPct}%):</strong> Pengeluaran fleksibel sudah melewati batas ${formatRupiah(fleksLimit)}. Kendalikan pengeluaran agar target tabungan tidak terpotong.</div>`;
   } else if (fleksLimit > 0 && fleksPct >= 80) {
     alertBox.innerHTML = `<div class="alert warn"><strong>Perhatian Pos Fleksibel (${fleksPct}%):</strong> Sudah terpakai ${formatRupiah(fleksSpent)} dari ${formatRupiah(fleksLimit)}. Sisa aman tinggal ${formatRupiah(fleksLimit - fleksSpent)}.</div>`;
   } else {
     alertBox.innerHTML = '';
   }
 
-  const stats = calculateMozaStats(state);
-  const presetName = MOZA_PRESETS[state.settings.selectedPreset]?.name || 'Target Kustom Moza';
-  document.getElementById('dash-moza-target-name').textContent = presetName;
-  document.getElementById('dash-moza-saved').textContent = formatRupiah(stats.totalPurchased + Math.min(stats.availableFunds, stats.remainingTarget));
-  document.getElementById('dash-moza-total').textContent = formatRupiah(stats.totalPrice);
-  document.getElementById('dash-moza-percent').textContent = `${stats.progressPct}%`;
-  document.getElementById('dash-moza-bar').style.width = `${stats.progressPct}%`;
-  document.getElementById('dash-moza-eta').textContent = stats.monthsNeeded === 0
+  const stats = calculateGoalStats(state);
+  const presetName = GOAL_PRESETS[state.settings.selectedPreset]?.name || 'Target Tabungan Kustom';
+  document.getElementById('dash-goal-target-name').textContent = presetName;
+  document.getElementById('dash-goal-saved').textContent = formatRupiah(stats.totalPurchased + Math.min(stats.availableFunds, stats.remainingTarget));
+  document.getElementById('dash-goal-total').textContent = formatRupiah(stats.totalPrice);
+  document.getElementById('dash-goal-percent').textContent = `${stats.progressPct}%`;
+  document.getElementById('dash-goal-bar').style.width = `${stats.progressPct}%`;
+  document.getElementById('dash-goal-eta').textContent = stats.monthsNeeded === 0
     ? 'Siap dibeli!'
     : (Number.isFinite(stats.monthsNeeded) ? `${stats.monthsNeeded} bulan lagi` : 'Atur target');
-  document.getElementById('dash-moza-rate-note').textContent = stats.activeMonths > 0
+  document.getElementById('dash-goal-rate-note').textContent = stats.activeMonths > 0
     ? `Rata-rata (${stats.activeMonths} siklus): ${formatRupiah(stats.avgMonthlyRate)}/bln`
     : `Simulasi tabungan: ${formatRupiah(stats.avgMonthlyRate)}/bln`;
 
@@ -341,7 +341,7 @@ function renderDashboard(cycle, cycleTxs, spentByCategory) {
   recentEl.innerHTML = top5.map((tx) => {
     const label = tx.note || (tx.type === 'income' ? 'Pemasukan' : catMap[tx.categoryId]?.name || 'Transaksi');
     const sign = tx.type === 'income' ? '+' : '-';
-    const cls = tx.type === 'income' ? 'text-green' : (tx.type === 'moza' ? 'text-cyan' : 'text-red');
+    const cls = tx.type === 'income' ? 'text-green' : (tx.type === 'goal' ? 'text-cyan' : 'text-red');
     const sub = tx.type === 'income' ? 'Pemasukan' : (catMap[tx.categoryId]?.name || 'Kategori Dihapus');
     return `
       <div class="recent-item">
@@ -388,7 +388,7 @@ function renderTransactions(cycle) {
     const tagClass = tx.type === 'income' ? 'income' : (catObj?.group || '');
     const tagText = tx.type === 'income' ? 'Pemasukan' : (catObj?.name || 'Kategori Dihapus');
     const sign = tx.type === 'income' ? '+' : '-';
-    const cls = tx.type === 'income' ? 'text-green' : (tx.type === 'moza' ? 'text-cyan' : 'text-red');
+    const cls = tx.type === 'income' ? 'text-green' : (tx.type === 'goal' ? 'text-cyan' : 'text-red');
 
     return `
       <tr>
@@ -484,36 +484,36 @@ function renderBudget(spentByCategory) {
 }
 
 function updateSimDisplay() {
-  const sliderVal = Number(document.getElementById('moza-sim-slider').value || 0);
-  const stats = calculateMozaStats(state, sliderVal);
-  document.getElementById('moza-sim-value').textContent = `${formatRupiah(sliderVal)}/bln`;
-  document.getElementById('moza-sim-eta').textContent = stats.monthsNeeded === 0
+  const sliderVal = Number(document.getElementById('goal-sim-slider').value || 0);
+  const stats = calculateGoalStats(state, sliderVal);
+  document.getElementById('goal-sim-value').textContent = `${formatRupiah(sliderVal)}/bln`;
+  document.getElementById('goal-sim-eta').textContent = stats.monthsNeeded === 0
     ? 'Sudah cukup!'
     : `${stats.monthsNeeded} bulan`;
-  document.getElementById('moza-sim-date').textContent = formatEtaDate(stats.monthsNeeded);
+  document.getElementById('goal-sim-date').textContent = formatEtaDate(stats.monthsNeeded);
 }
 
-function renderMoza() {
+function renderGoals() {
   document.querySelectorAll('.preset-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.preset === state.settings.selectedPreset);
   });
 
-  const stats = calculateMozaStats(state);
-  document.getElementById('moza-total-price').textContent = formatRupiah(stats.totalPrice);
-  document.getElementById('moza-total-saved').textContent = formatRupiah(stats.totalSaved);
-  document.getElementById('moza-available').textContent = formatRupiah(stats.availableFunds);
-  document.getElementById('moza-remaining').textContent = formatRupiah(stats.remainingTarget);
-  document.getElementById('moza-progress-bar').style.width = `${stats.progressPct}%`;
-  document.getElementById('moza-progress-text').textContent = `${stats.progressPct}% tercapai • Kekurangan: ${formatRupiah(stats.deficit)}`;
+  const stats = calculateGoalStats(state);
+  document.getElementById('goal-total-price').textContent = formatRupiah(stats.totalPrice);
+  document.getElementById('goal-total-saved').textContent = formatRupiah(stats.totalSaved);
+  document.getElementById('goal-available').textContent = formatRupiah(stats.availableFunds);
+  document.getElementById('goal-remaining').textContent = formatRupiah(stats.remainingTarget);
+  document.getElementById('goal-progress-bar').style.width = `${stats.progressPct}%`;
+  document.getElementById('goal-progress-text').textContent = `${stats.progressPct}% tercapai • Kekurangan: ${formatRupiah(stats.deficit)}`;
 
-  const slider = document.getElementById('moza-sim-slider');
-  const currentSim = Number(state.settings.monthlySavingsSim || 1450000);
+  const slider = document.getElementById('goal-sim-slider');
+  const currentSim = Number(state.settings.monthlySavingsSim || 1500000);
   slider.value = Math.min(Number(slider.max), Math.max(Number(slider.min), currentSim));
   updateSimDisplay();
 
-  const goalsEl = document.getElementById('moza-goals-list');
+  const goalsEl = document.getElementById('goals-list');
   if (state.goals.length === 0) {
-    goalsEl.innerHTML = `<div class="empty-state">Belum ada item di wishlist Moza. Tambahkan melalui formulir di bawah.</div>`;
+    goalsEl.innerHTML = `<div class="empty-state">Belum ada item di wishlist target. Tambahkan melalui formulir di bawah.</div>`;
   } else {
     goalsEl.innerHTML = state.goals.map((g) => `
       <div class="goal-item ${g.purchased ? 'done' : ''}">
@@ -532,7 +532,7 @@ function renderMoza() {
     `).join('');
   }
 
-  const checkEl = document.getElementById('moza-checklist');
+  const checkEl = document.getElementById('goal-checklist');
   const checks = state.settings.checklist || {};
   checkEl.innerHTML = CHECKLIST_ITEMS.map((item) => `
     <label class="check-item">
@@ -548,7 +548,7 @@ function renderSettings() {
   document.getElementById('set-opening-balance').value = formatNumberDots(state.settings.openingBalance || 0);
   const totalStats = calculateTotalBalance(state);
   document.getElementById('set-total-preview').textContent =
-    `Total uang tercatat sekarang: ${formatRupiah(totalStats.totalBalance)} (Saldo awal + semua pemasukan − semua pengeluaran − Moza dibeli).`;
+    `Total uang tercatat sekarang: ${formatRupiah(totalStats.totalBalance)} (Saldo awal + semua pemasukan − semua pengeluaran − target dibeli).`;
   updateStorageIndicator();
 }
 
@@ -562,7 +562,7 @@ function renderAll() {
   renderDashboard(cycle, cycleTxs, spent);
   renderTransactions(cycle);
   renderBudget(spent);
-  renderMoza();
+  renderGoals();
   renderSettings();
 }
 
@@ -624,12 +624,14 @@ async function handleLogout() {
 }
 
 function bindEvents() {
-  // Autentikasi
+  // Format titik ribuan otomatis
   document.addEventListener('input', (e) => {
     if (e.target instanceof Element && e.target.matches('input[data-rupiah]')) {
       formatRupiahInputEl(e.target);
     }
   });
+
+  // Autentikasi
   document.getElementById('btn-google-login').addEventListener('click', (e) => {
     handleGoogleLogin(e.currentTarget);
   });
@@ -805,16 +807,16 @@ function bindEvents() {
     notifySave('Kategori baru ditambahkan.', synced);
   });
 
-  // Preset Moza
+  // Preset Target
   document.querySelectorAll('.preset-btn').forEach((btn) => {
     btn.addEventListener('click', async () => {
       const preset = btn.dataset.preset;
       state.settings.selectedPreset = preset;
       const syncedSet = await saveSettings(state);
       let syncedGoals = true;
-      if (preset === 'r3' || preset === 'r5') {
+      if (preset === 'setup' || preset === 'travel') {
         syncedGoals = await replaceGoals(state, createDefaultGoals(preset));
-        notifySave(`Paket diganti ke ${MOZA_PRESETS[preset].name}.`, syncedSet && syncedGoals);
+        notifySave(`Paket diganti ke ${GOAL_PRESETS[preset].name}.`, syncedSet && syncedGoals);
       } else {
         notifySave('Mode kustom aktif, silakan ubah daftar item.', syncedSet);
       }
@@ -822,8 +824,8 @@ function bindEvents() {
     });
   });
 
-  // Simulator tabungan Moza
-  const slider = document.getElementById('moza-sim-slider');
+  // Simulator tabungan
+  const slider = document.getElementById('goal-sim-slider');
   slider.addEventListener('input', updateSimDisplay);
   slider.addEventListener('change', async () => {
     state.settings.monthlySavingsSim = Number(slider.value);
@@ -831,8 +833,8 @@ function bindEvents() {
     renderDashboard(getCurrentCycle(), getCycleTransactions(getCurrentCycle()), computeSpentByCategory(getCycleTransactions(getCurrentCycle())));
   });
 
-  // Wishlist Moza
-  document.getElementById('moza-goals-list').addEventListener('change', async (e) => {
+  // Wishlist Target
+  document.getElementById('goals-list').addEventListener('change', async (e) => {
     const cb = e.target.closest('[data-toggle-goal]');
     if (!cb) return;
     const goal = state.goals.find((g) => g.id === cb.dataset.toggleGoal);
@@ -842,7 +844,7 @@ function bindEvents() {
     notifySave(cb.checked ? 'Item ditandai sudah dibeli.' : 'Status pembelian dibatalkan.', synced);
   });
 
-  document.getElementById('moza-goals-list').addEventListener('click', async (e) => {
+  document.getElementById('goals-list').addEventListener('click', async (e) => {
     const delBtn = e.target.closest('[data-del-goal]');
     if (!delBtn) return;
     state.settings.selectedPreset = 'custom';
@@ -869,8 +871,8 @@ function bindEvents() {
     notifySave('Item target ditambahkan.', syncedSet && synced);
   });
 
-  // Checklist Moza
-  document.getElementById('moza-checklist').addEventListener('change', async (e) => {
+  // Checklist Target
+  document.getElementById('goal-checklist').addEventListener('change', async (e) => {
     const cb = e.target.closest('[data-check-key]');
     if (!cb) return;
     state.settings.checklist = state.settings.checklist || {};
@@ -932,7 +934,7 @@ function bindEvents() {
   document.getElementById('btn-seed-demo').addEventListener('click', async () => {
     const synced = await resetToDemo(state);
     renderAll();
-    notifySave('Data demo Desember 2026 dimuat.', synced);
+    notifySave('Data demo berhasil dimuat ulang.', synced);
   });
 
   document.getElementById('btn-clear-data').addEventListener('click', async () => {
